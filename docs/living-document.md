@@ -339,9 +339,6 @@ What we built differs from the plan above in these ways:
 
 These are places where the team document disagrees with itself or leaves a choice open. Resolve them in Google Docs and update this section.
 
-- **Web leftovers.** The team document's accessibility requirement (section 4) still asks for keyboard use with visible focus. This file rewrites it for mobile (VoiceOver and TalkBack). The revised pitch's technical approach (section 2) also still says a React frontend deployed on Vercel with the IMDb API, which contradicts the Expo app and TMDB in the same section. This file keeps Expo and TMDB.
-- **Where decisions live.** Section 1 says decisions go in a shared Word doc; section 6 says Google Docs.
-- **iOS-only wording.** The team document says iOS throughout (TestFlight, VoiceOver, iOS Simulator). This file says iOS and Android, since Expo builds both; the team document should be updated to match, and the team needs a Google Play developer account and an Android test device.
 - **Use-case owners.** Section 3's owners don't match the schedule or the roles:
   - UC2 (find a movie) lists Pavan, but Lucas owns search and builds UC2 in week 2.
   - UC3 (rank) lists Lucas, but Pavan owns ranking and builds UC3 in week 3.
