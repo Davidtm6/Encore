@@ -53,7 +53,7 @@ Install [Expo Go](https://expo.dev/go) on your phone and keep it updated; the ap
 The team's dev project exists, so skip this unless you need a new one.
 
 1. Create a free project at <https://supabase.com/dashboard>, with **Enable Data API** on, the `public` schema, and automatic RLS on. Save the database password.
-2. In **Authentication → Sign In / Providers → Email**, turn off **Confirm email**. The first demo signs users in right after sign-up; email verification comes back before tester releases.
+2. In **Authentication → Sign In / Providers → Email**, turn off **Confirm email**. Encore signs users in right after sign-up and has no email verification.
 3. Set up the password reset email as described in [Password reset emails](#password-reset-emails).
 4. Link the repository and apply the schema and starter films, from the repository root:
 
@@ -170,7 +170,6 @@ npx supabase db reset
 
 The first demo leaves these for later increments:
 - The Encore API (`server/`): the app calls Supabase directly, and RLS policies plus `save_ranking` enforce ownership.
-- Required email verification.
 - The 100-matchups-per-hour limit.
 - The review content filter.
 - Maestro system tests.
