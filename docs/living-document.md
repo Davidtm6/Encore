@@ -39,7 +39,7 @@ Users can view their saved watched list, ranking, and reviews after signing back
 
 **Stretch goals.** Accepted friendships with shared reviews and comments; personalized recommendations based on a user's top-ranked movies and what their friends rank highly.
 
-**Approach and scope.** A mobile app for iOS and Android in React Native (TypeScript) with Expo, run in Expo Go during development; a Node.js service for ranking and data access; Supabase (PostgreSQL) for auth, accounts, rankings, and reviews; TMDB as the movie-data source, with a seeded sample catalog for testing. Ranking uses binary insertion: the new movie is compared with movies already in the list until its position is narrowed down. Recommendations start simple, using the user's top-ranked movies and what their friends rank highly. We build a bare-bones app with the core flow (accounts, movie search) first, then add features incrementally, with GitHub for source control.
+**Approach and scope.** A mobile app for iOS and Android in React Native (TypeScript) with Expo, run in Expo Go during development; Supabase (PostgreSQL) for auth, accounts, rankings, and reviews, with an Edge Function for movie search and database functions for ranking saves (a separate Node.js service was planned but deferred, see 7.5); TMDB as the movie-data source, with a seeded sample catalog for testing. Ranking uses binary insertion: the new movie is compared with movies already in the list until its position is narrowed down. Recommendations start simple, using the user's top-ranked movies and what their friends rank highly. We build a bare-bones app with the core flow (accounts, movie search) first, then add features incrementally, with GitHub for source control.
 
 **Main challenge.** Comparisons may feel repetitive or fail to reflect changing preferences. Keep each choice simple, allow canceling and re-ranking, and test the flow early with movie viewers.
 
@@ -264,24 +264,24 @@ All data is stored in Supabase.
 
 | Table | Stores |
 | --- | --- |
-| `profiles` | Username, display name, and other profile details |
-| `movies` | Title, year, director, genre, provider link, and poster |
-| `watched_movies` | Which movies each user has watched |
+| `profiles` | Username |
+| `movies` | Title, year, poster, director, TMDB rating, and TMDB ID |
+| `watched_movies` | Which movies each user has watched, with each one's rank position and tier |
 | `reviews` | Review text and timestamps; one per user/movie pair |
 | `follows` | Who added whom as a friend; two people are friends when each has added the other |
 | `review_comments` | Comments on reviews: the review they belong to, the author, the text, and timestamps |
-| `rankings` | A record of each saved ranking |
 
 The migrations in `supabase/migrations/` implement:
 - the tables `profiles`, `movies`, `watched_movies` (which also holds each movie's rank position and tier: `loved`, `okay`, or `disliked`), and `reviews`;
 - `movies.director`, filled in from TMDB's credits by the `search-movies` function for films on someone's list, and `null` until then or when TMDB has none (see [movie search](movie-search.md#directors));
+- `movies.vote_average` and `movies.vote_count`, TMDB's audience rating, saved by the `search-movies` function and shown in search results;
 - a trigger that creates a profile at sign-up;
 - `save_ranking`, the atomic save, which rewrites a user's whole order and each movie's tier in one statement after checking it against the saved list and checking that loved movies come first, then okay, then disliked;
 - `reviews.visibility` (#15): `'friends'` (the default) lets the author and their friends read a review, and `'public'` lets every signed-in user read it. The author chooses per review. Reviews written before this existed became `'friends'`. `is_friend(other)` is the shared check for "the caller and `other` have each added the other";
 - `review_comments` (#41): comments on a review, readable and writable by anyone who can read that review (checked through `reviews`' own RLS), editable and deletable only by their author, and deleted with the review. Only the text can be edited;
 - `follows` (stretch goal, #39 and #40), with row-level security so people see only the adds they made or received, and a read-only policy on `watched_movies` that shows a user's list and ranking to people they're friends with. Writes to `watched_movies` stay owner-only, and the app filters its own list by user ID because RLS alone would now also return friends' rows.
 
-Genre, display name, a separate rankings table, and matchup rate limits are not in them yet.
+Matchup rate limits are not in them yet. The planned genre, display name, and separate rankings table were dropped: rank position lives on `watched_movies`.
 
 ### 7.4 Assumptions
 
@@ -322,14 +322,23 @@ The Python prototype in `prototype/` explores this algorithm and tests every ins
 - **TypeScript:** [Google TypeScript Style Guide](https://google.github.io/styleguide/tsguide.html), chosen because it is written for TypeScript and has clear rules that make review easier. Enforced with Google's `gts` package (ESLint, typescript-eslint, and Prettier).
 - **React and JSX:** [Airbnb React/JSX Style Guide](https://airbnb.io/javascript/react/) for component naming, JSX formatting, props, and list keys. Skip its rules for class components, `.jsx` files, and PropTypes, since we use function components and TypeScript. Enforced by adding `eslint-plugin-react` and `eslint-plugin-react-hooks` on top of `gts`. Where the two guides conflict, such as default exports, follow Google's guide.
 
+## Changes from the original plan
+
+What we built differs from the plan above in these ways:
+- **No Encore API server.** The app calls Supabase directly. Row-level security, the `save_ranking` database function, and the `search-movies` Edge Function do the server-side work (see 7.5), so the Express vs. Fastify question never came up.
+- **Ranking:** binary insertion into one ordered list, not Elo, with re-ranking (UC4). Each ranking starts with a tier question (loved it, okay, didn't like it), a too-close pair can be skipped, and every ranked film shows a 0.0–10.0 score (see the ranking algorithm in section 8). Search can also file a film under a tier with no comparisons, to rank it exactly later.
+- **The atomic save is a database function.** `save_ranking` locks the user's rows, checks the whole order, and rewrites it in one transaction; there is no API transaction.
+- **Offline:** comparisons run on the phone, but loading the list and saving the ranking need a connection. Nothing is queued offline.
+- **No email verification.** Sign-up signs the user in right away. Password reset emails a code, which reaches only members of the team's Supabase organization until we have our own email server.
+- **Movie data comes from TMDB,** not IMDb, through the Edge Function, with a 50-film starter catalog in `seed.sql`.
+- **Stretch goals built:** friends (two people are friends once each has added the other), each friend's ranking and reviews, per-review visibility (Friends or Everyone, #15), comments on reviews, and a movie page with friends' ranks and reviews. Personalized recommendations were not built.
+- **Added from feedback:** director and TMDB rating in search, search by actor or director, typo suggestions, a poster grid for My List, a progress bar while ranking, first-run tips, an in-app FAQ and user guide, password reset, and a sign-out confirmation.
+- **Not done:** the matchup rate limit (#14), the review content filter (#33), TestFlight and Play builds (#10), a production Supabase project (#11), Maestro end-to-end tests (#17), and the 5-user usability sessions (#19). Feedback came instead from a user-study walkthrough (issues labeled `user-study`) and the course peer review (#65–#82). The app runs in Expo Go.
+
 ## Open questions
 
 These are places where the team document disagrees with itself or leaves a choice open. Resolve them in Google Docs and update this section.
 
-- **API framework.** Sections 2 and 8 say Express; section 7 says Fastify. This only matters once the Encore API is built (see 7.5).
-- **Ranking model.** Sections 7.3 and 7.5 mention Elo and assume no re-ranking, but UC4 makes re-ranking an MVP feature and the risks, tests, and schedule all assume binary insertion into an ordered list. This file assumes binary insertion.
-- **Where the atomic save lives.** Risk 4 describes a Supabase database function; section 7.2 describes an API transaction. Both can hold if the API calls one database function that checks a list version and rewrites the order.
-- **Offline ranking.** Section 7.4 assumes rankings work offline, but saves go through the API. Decide whether offline means queued saves or comparisons only.
 - **Web leftovers.** The team document's accessibility requirement (section 4) still asks for keyboard use with visible focus. This file rewrites it for mobile (VoiceOver and TalkBack). The revised pitch's technical approach (section 2) also still says a React frontend deployed on Vercel with the IMDb API, which contradicts the Expo app and TMDB in the same section. This file keeps Expo and TMDB.
 - **Where decisions live.** Section 1 says decisions go in a shared Word doc; section 6 says Google Docs.
 - **iOS-only wording.** The team document says iOS throughout (TestFlight, VoiceOver, iOS Simulator). This file says iOS and Android, since Expo builds both; the team document should be updated to match, and the team needs a Google Play developer account and an Android test device.

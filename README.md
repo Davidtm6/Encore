@@ -22,8 +22,8 @@ The MVP is four features: accounts, finding and logging movies, ranking and re-r
 
 **UC2 touches every major component:** the app, Supabase Auth, the `search-movies` Edge Function, TMDB, and the Postgres database (see [Architecture](#architecture)).
 
-Not built yet, planned before the tester release:
-- Required email verification, and an SMTP server so reset codes reach every address (UC1).
+Not built yet:
+- Our own email server (SMTP), so password reset codes reach every address (UC1). Encore has no email verification: you're signed in as soon as you sign up.
 - The 100-matchups-per-hour limit (UC3, UC4) and the review content filter (UC5).
 - The Encore API server (`server/`); see [Architecture](#architecture).
 - EAS builds for TestFlight and Google Play internal testing.
@@ -96,7 +96,7 @@ Then open the app:
 
 `app/.env.development` already points at the team's Supabase project, so there is nothing to configure. On a home network, `npm run start:lan` reloads faster than the tunnel. If the tunnel asks you to log in to Expo, or LAN mode can't connect, see [Troubleshooting](docs/setup.md#3-start-the-app).
 
-To try it, sign up with any email address and a username; you're signed in right away, since email verification is off on the development project. If you forget your password, **Forgot password?** on the sign-in screen emails you a code. Until the project has its own email server, codes only reach members of the team's Supabase organization (see [Password reset emails](docs/setup.md#password-reset-emails)); anyone else can sign up again with a different email. Then follow the use cases above: search for a film, mark it watched, rank it, rank a second one, and write a review.
+To try it, sign up with any email address and a username; you're signed in right away, since Encore has no email verification. If you forget your password, **Forgot password?** on the sign-in screen emails you a code. Until the project has its own email server, codes only reach members of the team's Supabase organization (see [Password reset emails](docs/setup.md#password-reset-emails)); anyone else can sign up again with a different email. Then follow the use cases above: search for a film, mark it watched, rank it, rank a second one, and write a review.
 
 For a longer list to rank against, [Prepare a demo account](docs/setup.md#4-prepare-a-demo-account) fills an account with 10 ranked films and a review (it needs access to the Supabase dashboard). The [setup guide](docs/setup.md#run-the-app) has the full demo script, troubleshooting (for example a red screen about `EXPO_PUBLIC_SUPABASE_URL`), and how to point the app at your own Supabase project.
 
