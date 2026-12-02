@@ -43,25 +43,25 @@ Users can view their saved watched list, ranking, and reviews after signing back
 
 **Main challenge.** Comparisons may feel repetitive or fail to reflect changing preferences. Keep each choice simple, allow canceling and re-ranking, and test the flow early with movie viewers.
 
-**Review abuse.** One review per user per movie, editable later. Rate-limit submitted matchups to 100 per user per hour and require a verified email before saving rankings.
+**Review abuse.** One review per user per movie, editable later. Rate-limit submitted matchups to 100 per user per hour.
 
 ## 3. Use cases (functional requirements)
 
 ### UC1 — Create an account (David Tong)
 
-- **Actors:** new user; email service.
+- **Actors:** new user.
 - **Trigger:** user selects Sign up.
 - **Preconditions:** user has an email address and can open the app.
-- **Postconditions:** a verified account exists and the user can sign in.
-- **Steps:** enter email, username, and password; submit; open the verification email; verify; sign in.
-- **Extensions:** an existing user chooses Sign in; resend the verification email.
-- **Exceptions:** invalid fields, duplicate email, expired link, or service failure show a clear message and a way to retry.
+- **Postconditions:** the account exists and the user is signed in.
+- **Steps:** enter email, username, and password (each field shows its rules); submit; signed in.
+- **Extensions:** an existing user chooses Sign in.
+- **Exceptions:** invalid fields, duplicate email, or service failure show a clear message and a way to retry.
 
 ### UC2 — Find and log a movie (Pavan Chaganti)
 
 - **Actors:** signed-in user; movie-data service.
 - **Trigger:** user searches for a movie.
-- **Preconditions:** user has a verified account.
+- **Preconditions:** user is signed in.
 - **Postconditions:** the selected movie appears once in the watched list.
 - **Steps:** enter a title; inspect title/year matches; select the correct film; choose Mark watched; view the updated list.
 - **Extensions:** the movie can remain unranked; an already-watched movie opens its existing record.
@@ -100,7 +100,7 @@ Users can view their saved watched list, ranking, and reviews after signing back
 ## 4. Non-functional requirements
 
 - **Usability:** at least 4 of 5 first-time testers can find, log, and rank a movie within three minutes without coaching. Check with a timed usability session on a prepared ten-film list.
-- **Security and privacy:** users cannot read another user's private watched list or change their ranking or reviews. Verify with two test accounts, including direct requests that bypass the interface. Require a verified email before saving rankings.
+- **Security and privacy:** users cannot read another user's private watched list or change their ranking or reviews. Verify with two test accounts, including direct requests that bypass the interface.
 - **Data integrity:** canceled or failed ranking operations preserve the previous list; simultaneous edits never create duplicate positions or duplicate reviews. Verify with cancellation, interrupted-save, and concurrent-edit tests.
 - **Accessibility:** all MVP actions work with VoiceOver (iOS) and TalkBack (Android), with labeled controls and a logical focus order. Check every MVP use case manually on both platforms and run the iOS Accessibility Inspector and Android Accessibility Scanner for serious errors.
 
@@ -118,7 +118,7 @@ Users can view their saved watched list, ranking, and reviews after signing back
 | Purpose | Tool |
 | --- | --- |
 | Mobile app for iOS and Android (one codebase) | React Native + Expo |
-| Auth, email verification, database | Supabase (Postgres with row-level security) |
+| Auth, database | Supabase (Postgres with row-level security) |
 | Builds and tester distribution | EAS Build, TestFlight (iOS), and Google Play internal testing (Android) |
 | Source control, tasks, reviews | GitHub issues and reviewed pull requests |
 | Automated checks | GitHub Actions running Jest with React Native Testing Library, and Maestro |
@@ -180,7 +180,7 @@ Tasks are one person-week each unless noted; dependencies follow the semicolon.
 | 1 | CI and mobile build setup, and the mockup (Nathan, 0.5 each). Schema design (Alex). Sample films (Lucas). Comparison-screen prototype (Pavan). Sign-up screen (David). |
 | 2 | UC1 happy path (David; schema). UC2 on sample data (Lucas; schema, films). Ranking engine (Pavan; prototype). Data layer (Alex; schema). Mockup test (Nathan, 0.5; mockup). |
 | 3 | UC1 errors and RLS test (David; UC1). Live provider (Lucas; UC2). UC3 happy path (Pavan; UC2, engine, data layer). Review API (Alex; data layer). E2E tests for UC1–2 (Nathan; UC1, UC2). |
-| 4 | UC5 (Alex; review API). UC3 edge cases (Pavan; UC3). UC4 (Lucas; UC3). Verified email and screen-reader support (David; UC1). E2E test for UC3 (Nathan; UC3). |
+| 4 | UC5 (Alex; review API). UC3 edge cases (Pavan; UC3). UC4 (Lucas; UC3). Screen-reader support (David; UC1). E2E test for UC3 (Nathan; UC3). |
 | 5 | UC5 errors (Alex). Atomic saves (Pavan; UC4). Search errors (Lucas). API bypass tests (David). Concurrency tests (Nathan; atomic saves). |
 | 6 | 5-user test (Nathan; M4). Bug fixes (everyone else; M4). |
 | 7 | Feedback fixes (everyone else; week 6 test). README and outsider setup test (Nathan; M4). |
@@ -231,7 +231,7 @@ Any PR that changes setup or behavior also updates the relevant doc.
 
 - **Mobile app (React Native + Expo, iOS and Android):** sign up and sign in, movie search, the watched list, ranking by picking between two movies, and reviews.
 - **Ranking engine (TypeScript, runs inside the app):** chooses the next pair to show, records each pick, and works out the movie's final position. Running on the phone keeps every tap instant. The database checks the final order before saving it (see 7.5).
-- **Authentication (Supabase Auth):** sign up, sign in, and login tokens. Encore never stores or sees passwords. Password reset works with a code sent by email; email verification comes before the tester release.
+- **Authentication (Supabase Auth):** sign up, sign in, and login tokens. Encore never stores or sees passwords. Password reset works with a code sent by email.
 - **Movie search (Supabase Edge Function `search-movies`, Deno + TypeScript):** checks the caller's login token, searches TMDB, saves the results to `movies`, and returns them. If TMDB fails, it searches the movies already saved.
 - **Database (Supabase Postgres):** profiles, movies, watched lists with each movie's rank position, and reviews. The app reads and writes it with the user's login token, so RLS on every table and the `save_ranking` function are the security boundary. Only the Edge Function can write `movies`.
 - **Movie data (TMDB):** titles, years, and posters.
@@ -250,7 +250,7 @@ flowchart LR
 
 ### 7.2 Interactions
 
-- **App → Supabase Auth:** sign up with email, password, and username; a database trigger creates the profile. The development project has email confirmation turned off.
+- **App → Supabase Auth:** sign up with email, password, and username; a database trigger creates the profile.
 - **App → Database:** reads and writes the watched list and reviews with the login token attached. RLS limits each user to changing their own rows.
 - **App → `save_ranking`:** sends the whole new order. The function locks the user's rows, checks that the order is complete and contains only their watched movies, and rewrites every position in one transaction, so a ranking either fully saves or changes nothing. If the list changed elsewhere, it fails with `40001` and the app restarts the comparison.
 - **App → `search-movies`:** sends the search text with the login token attached.
